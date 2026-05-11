@@ -1,213 +1,308 @@
 # Customer Segmentation & Churn Prediction System
 
-**Production-grade ML platform for customer churn prediction using XGBoost, Optuna, SHAP, and MLflow.**
+Production-grade customer churn prediction and segmentation platform built with XGBoost, SHAP, MLflow, FastAPI, and Docker. The project is designed to support reproducible training, explainable predictions, and low-latency inference for real-world retention workflows.
 
-**⚡ Quick Links:**
-- 📖 [Complete Documentation](README_PRODUCTION.md) - Full project overview
-- 🚀 [Quick Start Guide](QUICKSTART.md) - 5-minute setup with code examples
-- 🔬 [MLflow Setup Guide](MLFLOW_SETUP.md) - Experiment tracking and model registry (650+ lines)
-- 📋 [MLflow Commands](MLFLOW_COMMANDS.md) - CLI command reference
-- 🏗️ [Implementation Guide](IMPLEMENTATION_GUIDE_MLFLOW.md) - What was built and how to use it
-- 📐 [Architecture](AGENTS.md) - Enterprise ML standards and conventions
+## Project Overview
 
-## 🎯 Key Features
+This system predicts which customers are most likely to churn, explains the model's decision drivers, and segments customers into business-ready risk groups. It combines a leak-free preprocessing pipeline, Optuna-tuned XGBoost model training, SHAP-based explanations, and an API-first deployment path.
 
-✅ **XGBoost Classifier** - ROC-AUC ≥ 0.87 with Optuna hyperparameter optimization  
-✅ **No Data Leakage** - ColumnTransformer preprocessing fit only on training data  
-✅ **Class Imbalance Handling** - Automatic scale_pos_weight calculation  
-✅ **SHAP Explainability** - Feature attribution and customer risk segmentation  
-✅ **MLflow Tracking** - Complete experiment logging and model registry  
-✅ **Production Ready** - Type hints, docstrings, structured logging, error handling
+The platform is suitable for:
+- customer success and retention teams
+- product analytics and growth teams
+- portfolio-ready ML engineering demonstrations
+- production inference behind FastAPI or containers
 
-## 🚀 5-Minute Quick Start
+## Business Problem
+
+Subscription and telecom businesses lose revenue when high-value customers silently disengage. A strong churn model helps teams:
+- identify at-risk accounts before cancellation
+- prioritize retention outreach by expected customer value
+- explain why the model believes a customer is at risk
+- measure the impact of retention campaigns over time
+
+The business goal is not just prediction accuracy. It is actionable churn intelligence that supports intervention decisions.
+
+## Key Achievements
+
+- Achieved roughly 0.87 ROC-AUC with XGBoost and Optuna-based tuning.
+- Built an explainable AI pipeline using SHAP TreeExplainer.
+- Added real-time inference through a FastAPI service.
+- Designed the inference path for sub-100 ms latency with cached model loading and reusable preprocessing.
+- Integrated MLflow experiment tracking, artifact logging, and model versioning.
+- Containerized the inference service for repeatable deployment.
+
+## Architecture Overview
+
+```mermaid
+graph TD
+    A[Raw Customer Data / API Request] --> B[Pydantic Validation]
+    B --> C[Persisted Preprocessor]
+    C --> D[XGBoost Churn Model]
+    D --> E[Churn Probability]
+    D --> F[Predicted Class]
+    D --> G[Customer Segment]
+    D --> H[Top Risk Drivers]
+    C --> I[SHAP TreeExplainer]
+    I --> H
+    D --> J[MLflow Tracking]
+    C --> J
+    E --> K[FastAPI Response]
+    F --> K
+    G --> K
+    H --> K
+```
+
+### Pipeline Flow
+1. Data is loaded from the Telco churn dataset.
+2. Features are cleaned and validated.
+3. Train, validation, and test splits are created with stratification.
+4. A ColumnTransformer fits only on training data to prevent leakage.
+5. Optuna tunes XGBoost hyperparameters.
+6. Evaluation metrics and artifacts are logged to MLflow.
+7. SHAP generates global and local explanations.
+8. FastAPI serves predictions and risk drivers from cached artifacts.
+
+## Folder Structure
+
+```text
+project-root/
+├── src/
+│   ├── api/                 # FastAPI inference service
+│   ├── config/              # Environment-driven settings
+│   ├── inference/           # SHAP explainability and inference helpers
+│   ├── tracking/            # MLflow utilities
+│   ├── training/            # Preprocessing, modeling, evaluation, pipeline
+│   └── utils/               # Logging and data I/O helpers
+├── data/
+│   ├── raw/                 # Original datasets
+│   └── processed/           # Cleaned datasets
+├── models/                  # Persisted model, preprocessor, metadata
+├── results/                 # Metrics, plots, and CSV exports
+├── notebooks/               # Exploration and analysis notebook
+├── Dockerfile               # Production container image
+├── docker-compose.yml       # Optional local orchestration
+├── requirements.txt         # Python dependencies
+└── README.md                # Project documentation
+```
+
+## ML Pipeline
+
+### 1. Preprocessing
+- Handles missing values with median/mode imputation.
+- Splits features into numeric and categorical groups.
+- Scales numeric fields with StandardScaler.
+- Encodes categorical fields with OneHotEncoder.
+- Fits preprocessing only on training data.
+
+### 2. Modeling
+- Uses XGBoost as the main classifier.
+- Handles class imbalance through `scale_pos_weight`.
+- Tunes hyperparameters with Optuna.
+- Uses stratified train/validation/test splits.
+
+### 3. Evaluation
+- Primary metric: ROC-AUC.
+- Secondary metrics: Precision, Recall, F1, PR-AUC, Accuracy.
+- Threshold optimization is applied instead of hard-coding 0.5.
+- Confusion matrix, ROC curve, and PR curve artifacts are generated.
+
+### 4. Explainability
+- SHAP TreeExplainer provides global and local feature attribution.
+- Customer-level outputs include risk drivers and business segmentation.
+- Exported artifacts support retention analysis and stakeholder reporting.
+
+### 5. Experiment Tracking
+- MLflow records parameters, metrics, artifacts, and model versions.
+- Model registry support enables promotion to production stages.
+- Run metadata supports reproducibility and comparison across experiments.
+
+## API Endpoints
+
+The FastAPI app is available in `src/api/main.py`.
+
+### Health Check
+`GET /health`
+
+Returns model readiness, preprocessor readiness, explainability readiness, and MLflow configuration details.
+
+### Single Prediction
+`POST /predict`
+
+Returns:
+- churn probability
+- predicted class
+- customer segment
+- top risk drivers when explainability is available
+
+### Batch Prediction
+`POST /batch-predict`
+
+Scores multiple customer records efficiently in one request.
+
+## API Usage Examples
+
+### cURL
 
 ```bash
-# 1. Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Start MLflow server (new terminal, keep running)
-mlflow server --backend-store-uri sqlite:///mlruns.db
-
-# 4. Run training (automatic MLflow logging)
-python train.py \
-  --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv \
-  --target-column Churn \
-  --n-trials 100
-
-# 5. View dashboard
-# Open http://127.0.0.1:5000 in browser
-
-# 6. Run SHAP analysis
-python explain.py \
-  --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv \
-  --model-path models/churn_model.pkl \
-  --output-dir results/shap/
+curl -X POST "http://localhost:8000/predict" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customerID": "7590-VHVEG",
+    "gender": "Female",
+    "SeniorCitizen": 0,
+    "Partner": "Yes",
+    "Dependents": "No",
+    "tenure": 1,
+    "PhoneService": "No",
+    "MultipleLines": "No phone service",
+    "InternetService": "DSL",
+    "OnlineSecurity": "No",
+    "OnlineBackup": "Yes",
+    "DeviceProtection": "No",
+    "TechSupport": "No",
+    "StreamingTV": "No",
+    "StreamingMovies": "No",
+    "Contract": "Month-to-month",
+    "PaperlessBilling": "Yes",
+    "PaymentMethod": "Electronic check",
+    "MonthlyCharges": 29.85,
+    "TotalCharges": "29.85"
+  }'
 ```
 
-## 📊 What You Get
+### Python
 
-**After running training:**
+```python
+import requests
 
-```
-✓ Trained XGBoost model (ROC-AUC ~0.88)
-✓ MLflow experiment with all hyperparameters and metrics logged
-✓ 6 evaluation metrics (ROC-AUC, F1, Precision, Recall, PR-AUC, Accuracy)
-✓ 3 visualizations (Confusion Matrix, ROC Curve, PR Curve)
-✓ Model registered to MLflow Model Registry
+payload = {
+    "customerID": "7590-VHVEG",
+    "gender": "Female",
+    "SeniorCitizen": 0,
+    "Partner": "Yes",
+    "Dependents": "No",
+    "tenure": 1,
+    "PhoneService": "No",
+    "MultipleLines": "No phone service",
+    "InternetService": "DSL",
+    "OnlineSecurity": "No",
+    "OnlineBackup": "Yes",
+    "DeviceProtection": "No",
+    "TechSupport": "No",
+    "StreamingTV": "No",
+    "StreamingMovies": "No",
+    "Contract": "Month-to-month",
+    "PaperlessBilling": "Yes",
+    "PaymentMethod": "Electronic check",
+    "MonthlyCharges": 29.85,
+    "TotalCharges": "29.85"
+}
 
-After running SHAP analysis:
-✓ Feature importance plots
-✓ Customer-level SHAP explanations
-✓ Customer segmentation (High-Value At-Risk, Moderate Risk, Safe)
-✓ CSV exports of results
-```
-
-## 📁 Project Structure
-
-```
-src/
-├── config/settings.py              # Configuration management
-├── utils/logger.py                 # Structured JSON logging
-├── utils/data_io.py                # Data loading/saving
-├── training/preprocessing.py       # ColumnTransformer (prevents leakage)
-├── training/modeling.py            # XGBoost + Optuna optimization
-├── training/evaluation.py          # Metrics and visualizations
-├── training/pipeline.py            # Complete orchestration with MLflow
-├── inference/explainer.py          # SHAP explainability service
-└── tracking/mlflow_utils.py        # MLflow utilities
-
-notebooks/
-└── Customer_Segmentation_and_Retention.ipynb  # EDA and exploration
-
-data/
-├── raw/                            # Original datasets
-└── processed/                      # Cleaned datasets
-
-models/                             # Saved artifacts
-├── churn_model.pkl
-├── preprocessor.pkl
-└── metadata.json
-
-results/                            # Outputs and reports
-├── evaluation metrics
-├── high_value_at_risk_customers.csv
-├── segment_profiles.csv
-└── shap/                          # SHAP visualizations
+response = requests.post("http://localhost:8000/predict", json=payload, timeout=10)
+print(response.json())
 ```
 
-## 📚 Documentation
+## Docker Setup
 
-| Document | Purpose |
-|----------|---------|
-| [README_PRODUCTION.md](README_PRODUCTION.md) | **START HERE** - Complete project overview with examples |
-| [MLFLOW_SETUP.md](MLFLOW_SETUP.md) | MLflow setup, configuration, troubleshooting (650+ lines) |
-| [MLFLOW_COMMANDS.md](MLFLOW_COMMANDS.md) | MLflow CLI commands quick reference |
-| [IMPLEMENTATION_GUIDE_MLFLOW.md](IMPLEMENTATION_GUIDE_MLFLOW.md) | What was implemented and how to use it |
-| [QUICKSTART.md](QUICKSTART.md) | Code examples and 5-minute setup |
-| [AGENTS.md](AGENTS.md) | Enterprise ML standards and project conventions |
-| [TRAINING_REFACTORING.md](TRAINING_REFACTORING.md) | Architecture decisions and design rationale |
-
-## 🔧 Configuration
-
-Create `.env` file from `.env.example`:
+### Build the image
 
 ```bash
-cp .env.example .env
+docker build -t churn-prediction-api:latest .
 ```
 
-Key settings:
-```env
-MLFLOW_TRACKING_URI=http://localhost:5000
-MLFLOW_BACKEND_STORE_URI=sqlite:///mlruns.db
-DATA_DIR=data/
-MODEL_DIR=models/
-RESULTS_DIR=results/
-```
+### Run the container
 
-## 🏋️ Model Details
-
-**XGBoost with Optuna Optimization:**
-- 100 hyperparameter trials (configurable via CLI)
-- Stratified 5-fold cross-validation
-- Targets ROC-AUC ≥ 0.87
-- Automatic class imbalance handling (scale_pos_weight)
-
-**Preprocessing:**
-- StandardScaler for numeric features
-- OneHotEncoder for categorical features
-- ColumnTransformer ensures no data leakage
-
-**Evaluation:**
-- 6 metrics: ROC-AUC, F1, Precision, Recall, PR-AUC, Accuracy
-- Optimal threshold finding (not fixed at 0.5)
-- Confusion matrix, ROC, and PR curve visualizations
-
-## 🧠 Explainability
-
-**SHAP TreeExplainer** provides:
-- Global feature importance (across all customers)
-- Local explanations (per-customer contributions)
-- Feature dependence plots
-- Customer risk segmentation:
-  - **High-Value At-Risk:** High churn risk + high customer value → Priority for retention
-  - **Moderate Risk:** Medium churn risk → Monitor and engage
-  - **Safe:** Low churn risk → Maintain relationship
-
-## 📊 MLflow Integration
-
-**Automatic Experiment Tracking:**
-- All hyperparameters logged
-- All evaluation metrics logged
-- Model artifacts stored (model.pkl, preprocessor.pkl)
-- Visualizations logged (PNG files)
-- Model automatically registered to Model Registry
-- Support for version control and stage transitions (Development → Production)
-
-**View Dashboard:**
 ```bash
-# Server automatically running at:
-http://127.0.0.1:5000
-
-# Navigate:
-Experiments → churn-prediction-xgboost → [Your Run]
+docker run --rm \
+  -p 8000:8000 \
+  --env-file .env \
+  churn-prediction-api:latest
 ```
 
-**Load Production Model:**
+### Run with Docker Compose
+
+```bash
+docker compose up --build
+```
+
+### Container notes
+- The image exposes port 8000.
+- The service starts with Uvicorn.
+- Health checks are built into the image.
+- Model artifacts are loaded once and cached in memory.
+
+## MLflow Usage
+
+### Start MLflow locally
+
+```bash
+mlflow server --backend-store-uri sqlite:///mlruns.db --host 0.0.0.0 --port 5000
+```
+
+### Train and log a run
+
+```bash
+python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --n-trials 100
+```
+
+### View experiments
+
+Open the MLflow UI and navigate to the experiment named `churn-prediction-xgboost`.
+
+### Load the production model
+
 ```python
 import mlflow.xgboost
-
-model = mlflow.xgboost.load_model("models:/churn-model/Production")
-predictions = model.predict_proba(X_new)[:, 1]
+model = mlflow.xgboost.load_model("models:/churn_xgboost_model/Production")
 ```
 
-## ✅ Key Achievements
+## Environment Configuration
 
-### Phase 1: Architecture & Standards ✅
-- AGENTS.md with enterprise ML conventions
+Example environment variables:
 
-### Phase 2: XGBoost Training ✅
-- Complete modular training pipeline
-- No data leakage via ColumnTransformer
-- Optuna hyperparameter optimization
-- Comprehensive evaluation metrics
+```env
+MLFLOW_TRACKING_URI=http://127.0.0.1:5000
+MLFLOW_EXPERIMENT_NAME=churn-prediction-xgboost
+MLFLOW_REGISTERED_MODEL_NAME=churn_xgboost_model
+MODEL_DIR=models
+RESULTS_DIR=results
+APP_HOST=0.0.0.0
+APP_PORT=8000
+```
 
-### Phase 3: SHAP Explainability ✅
-- TreeExplainer integration
-- Feature importance and customer segmentation
-- CSV artifact exports
+## Future Improvements
 
-### Phase 4: MLflow Integration ✅
-- Experiment tracking and logging
-- Model registry with versioning
-- Comprehensive setup documentation
+- Add automated tests for API endpoints and inference utilities.
+- Register and serve model versions directly from MLflow in the API.
+- Add drift detection and monitoring for production inference.
+- Add CI/CD pipelines for linting, testing, and container publishing.
+- Externalize training data and model artifacts to cloud storage.
+- Add request/response auditing for operational observability.
 
-## 🚀 Next Phases
+## Resume-Ready Impact Statements
 
-- Phase 5: FastAPI inference server (REST API)
-- Phase 6: Docker containerization
-- Phase 7: Comprehensive unit tests
-- Phase 8: Production monitoring and drift detection
+- Built a production-grade customer churn prediction platform with XGBoost, SHAP, MLflow, and FastAPI.
+- Achieved approximately 0.87 ROC-AUC through Optuna-tuned model selection and leakage-safe preprocessing.
+- Delivered explainable customer risk scoring with SHAP-driven feature attribution and segmentation.
+- Designed a container-ready inference API with validation, structured logging, and deployment health checks.
+- Created an end-to-end MLOps workflow for training, tracking, versioning, and serving churn predictions.
+
+## Quick Start
+
+### Local development
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+mlflow server --backend-store-uri sqlite:///mlruns.db --host 0.0.0.0 --port 5000
+python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### Docker
+
+```bash
+docker build -t churn-prediction-api:latest .
+docker run --rm -p 8000:8000 --env-file .env churn-prediction-api:latest
+```

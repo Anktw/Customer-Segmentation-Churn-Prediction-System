@@ -7,7 +7,6 @@ Author: Ankit Tiwari
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import List
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -142,7 +141,7 @@ async def health() -> HealthResponse:
     description="Returns churn probability, class, segment, and top risk drivers when explainability is available.",
     response_description="A single prediction with business-friendly explanation.",
 )
-async def predict(request: PredictRequest) -> PredictionResponse:
+
 async def predict(request: PredictRequest) -> PredictionResponse:
     """Score a single customer record with optimized threadpool execution."""
     predictions = await score_records([request.model_dump()])

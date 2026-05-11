@@ -12,46 +12,6 @@ The platform is suitable for:
 - portfolio-ready ML engineering demonstrations
 - production inference behind FastAPI or containers
 
-## Business Problem
-
-Subscription and telecom businesses lose revenue when high-value customers silently disengage. A strong churn model helps teams:
-- identify at-risk accounts before cancellation
-- prioritize retention outreach by expected customer value
-- explain why the model believes a customer is at risk
-- measure the impact of retention campaigns over time
-
-The business goal is not just prediction accuracy. It is actionable churn intelligence that supports intervention decisions.
-
-## Key Achievements
-
-- Achieved roughly 0.87 ROC-AUC with XGBoost and Optuna-based tuning.
-- Built an explainable AI pipeline using SHAP TreeExplainer.
-- Added real-time inference through a FastAPI service.
-- Designed the inference path for sub-100 ms latency with cached model loading and reusable preprocessing.
-- Integrated MLflow experiment tracking, artifact logging, and model versioning.
-- Containerized the inference service for repeatable deployment.
-
-## Architecture Overview
-
-```mermaid
-graph TD
-    A[Raw Customer Data / API Request] --> B[Pydantic Validation]
-    B --> C[Persisted Preprocessor]
-    C --> D[XGBoost Churn Model]
-    D --> E[Churn Probability]
-    D --> F[Predicted Class]
-    D --> G[Customer Segment]
-    D --> H[Top Risk Drivers]
-    C --> I[SHAP TreeExplainer]
-    I --> H
-    D --> J[MLflow Tracking]
-    C --> J
-    E --> K[FastAPI Response]
-    F --> K
-    G --> K
-    H --> K
-```
-
 ### Pipeline Flow
 1. Data is loaded from the Telco churn dataset.
 2. Features are cleaned and validated.
@@ -61,6 +21,25 @@ graph TD
 6. Evaluation metrics and artifacts are logged to MLflow.
 7. SHAP generates global and local explanations.
 8. FastAPI serves predictions and risk drivers from cached artifacts.
+
+## Evaluation Results
+
+The XGBoost model achieved an accuracy of **77.14%** with a precision of **51.21%**, recall of **68.46%**, and an F1-score of **58.59%** on the test dataset. The model obtained a strong **ROC-AUC score of 0.8357** and a **PR-AUC score of 0.6334**, indicating good discrimination capability on imbalanced churn data.
+
+Using an optimal classification threshold of **0.54**, the model achieved its best F1-score of **0.5981**.
+
+From the confusion matrix:
+- **720** customers were correctly classified as non-churners.
+- **191** customers were correctly identified as churners.
+- **182** non-churn customers were incorrectly predicted as churners.
+- **88** churn customers were missed by the model.
+
+SHAP analysis showed that the most important features influencing churn prediction were:
+- Customer tenure
+- Contract type
+- Monthly charges
+- Internet service type
+- Online security and tech support services
 
 ## Folder Structure
 
@@ -106,8 +85,6 @@ project-root/
 - Threshold optimization is applied instead of hard-coding 0.5.
 - Confusion matrix, ROC curve, and PR curve artifacts are generated.
 
-### 
-
 ## How to run this project
 ### Set up
 ```bash
@@ -115,32 +92,7 @@ python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 ```
-```bash
-docker build -t churn-prediction-api:latest .
-```
 
-### Run the container
-
-```bash
-docker run --rm \
-  -p 800In another terminal0:8000 \
-  --env-file .env \
-  churn-prediction-api:latest
-```
-
-### Run with Docker Compose
-
-```bash
-do --bu
-You can set 100 trials for quick start
-```bash
-python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --n-trials 100
-```ild
-```
-
-### Container notes
-- The image exposes port 8000.
-- The service starts with- Health-production clo
 ### Run SHAP Analysis:
 ```bash
 python explain.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --model-path models/churn_model.pkl
@@ -215,54 +167,25 @@ import mlflow.xgboost
 model = mlflow.xgboost.load_model("models:/churn_xgboost_model/Production")
 ```
 
-## Environment Configurat
-ion
-
-Example environment variables:
-
-```env
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000
-MLFLOW_EXPERIMENT_NAME=churn-prediction-xgboost
-MLFLOW_REGISTERED_MODEL_NAME=churn_xgboost_model
-MODEL_DIR=models
-RESULTS_DIR=results
-APP_HOST=0.0.0.0
-APP_PORT=8000
-```
-
-## Future Improvements
-
-- Add automated tests for API endpoints and inference utilities.
-- Register and serve model versions directly from MLflow in the API.
-- Add drift detection and monitoring for production inference.
-- Add CI/CD pipelines for linting, testing, and container publishing.
-- Externalize training data and model artifacts to cloud storage.
-- Add request/response auditing for operational observability.
-
-## Resume-Ready Impact Statements
-
-- Built a production-grade customer churn prediction platform with XGBoost, SHAP, MLflow, and FastAPI.
-- Achieved approximately 0.87 ROC-AUC through Optuna-tuned model selection and leakage-safe preprocessing.
-- Delivered explainable customer risk scoring with SHAP-driven feature attribution and segmentation.
-- Designed a container-ready inference API with validation, structured logging, and deployment health checks.
-- Created an end-to-end MLOps workflow for training, tracking, versioning, and serving churn predictions.
-
-## Quick Start
-
-### Local development
-
-```bash
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-mlflow server --backend-store-uri sqlite:///mlruns.db --host 0.0.0.0 --port 5000
-python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv
-uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-### Docker
-
 ```bash
 docker build -t churn-prediction-api:latest .
-docker run --rm -p 8000:8000 --env-file .env churn-prediction-api:latest
+```
+
+### Run the container
+
+```bash
+docker run --rm \
+  -p 800In another terminal0:8000 \
+  --env-file .env \
+  churn-prediction-api:latest
+```
+
+### Run with Docker Compose
+
+```bash
+do --bu
+You can set 100 trials for quick start
+```bash
+python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --n-trials 100
+```ild
 ```

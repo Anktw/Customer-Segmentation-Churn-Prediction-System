@@ -1,0 +1,17 @@
+.venv
+.env
+
+results/*
+models/*
+artifacts/*
+
+
+notebooks/
+__pycache__/
+*.ipynb_checkpoints
+
+
+AGENTS.md
+IMPLEMENTATION_SUMMARY.md
+QUICKSTART.md
+TRAINING_REFACTORING.md

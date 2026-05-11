@@ -6,6 +6,7 @@ models/*
 artifacts/*
 mlruns/
 churn-prediction-xgboost/
+mlartifacts/
 
 notebooks/
 __pycache__/
@@ -27,3 +28,4 @@ DELIVERABLES_OVERVIEW.md
 COMPLETION_SUMMARY.md
 mlruns.db
 AGENTS/interview.md
+payload.py

@@ -31,6 +31,27 @@ The business goal is not just prediction accuracy. It is actionable churn intell
 - Integrated MLflow experiment tracking, artifact logging, and model versioning.
 - Containerized the inference service for repeatable deployment.
 
+## Architecture Overview
+
+```mermaid
+graph TD
+    A[Raw Customer Data / API Request] --> B[Pydantic Validation]
+    B --> C[Persisted Preprocessor]
+    C --> D[XGBoost Churn Model]
+    D --> E[Churn Probability]
+    D --> F[Predicted Class]
+    D --> G[Customer Segment]
+    D --> H[Top Risk Drivers]
+    C --> I[SHAP TreeExplainer]
+    I --> H
+    D --> J[MLflow Tracking]
+    C --> J
+    E --> K[FastAPI Response]
+    F --> K
+    G --> K
+    H --> K
+```
+
 ### Pipeline Flow
 1. Data is loaded from the Telco churn dataset.
 2. Features are cleaned and validated.
@@ -85,42 +106,64 @@ project-root/
 - Threshold optimization is applied instead of hard-coding 0.5.
 - Confusion matrix, ROC curve, and PR curve artifacts are generated.
 
-### 4. Explainability
-- SHAP TreeExplainer provides global and local feature attribution.
-- Customer-level outputs include risk drivers and business segmentation.
-- Exported artifacts support retention analysis and stakeholder reporting.
+### 
 
-### 5. Experiment Tracking
-- MLflow records parameters, metrics, artifacts, and model versions.
-- Model registry support enables promotion to production stages.
-- Run metadata supports reproducibility and comparison across experiments.
+## How to run this project
+### Set up
+```bash
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+```bash
+docker build -t churn-prediction-api:latest .
+```
 
-## API Endpoints
+### Run the container
 
-The FastAPI app is available in `src/api/main.py`.
+```bash
+docker run --rm \
+  -p 800In another terminal0:8000 \
+  --env-file .env \
+  churn-prediction-api:latest
+```
 
-### Health Check
+### Run with Docker Compose
+
+```bash
+do --bu
+You can set 100 trials for quick start
+```bash
+python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --n-trials 100
+```ild
+```
+
+### Container notes
+- The image exposes port 8000.
+- The service starts with- Health-production clo
+### Run SHAP Analysis:
+```bash
+python explain.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --model-path models/churn_model.pkl
+```
+
+### Start the API
+
+```bash
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+```
+Now visit http://127.0.0.1:8000/docs for interactive API documentation.
+
+### API Endpoints
+Health Check
 `GET /health`
 
-Returns model readiness, preprocessor readiness, explainability readiness, and MLflow configuration details.
-
-### Single Prediction
+Single Prediction
 `POST /predict`
 
-Returns:
-- churn probability
-- predicted class
-- customer segment
-- top risk drivers when explainability is available
-
-### Batch Prediction
+Batch Prediction
 `POST /batch-predict`
 
-Scores multiple customer records efficiently in one request.
-
 ## API Usage Examples
-
-### cURL
 
 ```bash
 curl -X POST "http://localhost:8000/predict" \
@@ -149,38 +192,6 @@ curl -X POST "http://localhost:8000/predict" \
   }'
 ```
 
-### Python
-
-```python
-import requests
-
-payload = {
-    "customerID": "7590-VHVEG",
-    "gender": "Female",
-    "SeniorCitizen": 0,
-    "Partner": "Yes",
-    "Dependents": "No",
-    "tenure": 1,
-    "PhoneService": "No",
-    "MultipleLines": "No phone service",
-    "InternetService": "DSL",
-    "OnlineSecurity": "No",
-    "OnlineBackup": "Yes",
-    "DeviceProtection": "No",
-    "TechSupport": "No",
-    "StreamingTV": "No",
-    "StreamingMovies": "No",
-    "Contract": "Month-to-month",
-    "PaperlessBilling": "Yes",
-    "PaymentMethod": "Electronic check",
-    "MonthlyCharges": 29.85,
-    "TotalCharges": "29.85"
-}
-
-response = requests.post("http://localhost:8000/predict", json=payload, timeout=10)
-print(response.json())
-```
-
 ## Docker Setup
 
 ### Build the image
@@ -192,48 +203,49 @@ docker build -t churn-prediction-api:latest .
 ### Run the container
 
 ```bash
-docker run --rm \
-  -p 8000:8000 \
-  --env-file .env \
-  churn-prediction-api:latest
+docker run --rm -p 8000:8000 --env-file .env churn-prediction-api:latest
 ```
 
 ### Run with Docker Compose
 
 ```bash
 docker compose up --build
-```
-
-### Container notes
-- The image exposes port 8000.
-- The service starts with Uvicorn.
-- Health checks are built into the image.
-- Model artifacts are loaded once and cached in memory.
-
-## MLflow Usage
-
-### Start MLflow locally
-
-```bash
-mlflow server --backend-store-uri sqlite:///mlruns.db --host 0.0.0.0 --port 5000
-```
-
-### Train and log a run
-
-```bash
-python train.py --data-path data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv --n-trials 100
-```
-
-### View experiments
-
-Open the MLflow UI and navigate to the experiment named `churn-prediction-xgboost`.
-
-### Load the production model
-
-```python
+```hon
 import mlflow.xgboost
 model = mlflow.xgboost.load_model("models:/churn_xgboost_model/Production")
 ```
+
+## Environment Configurat
+ion
+
+Example environment variables:
+
+```env
+MLFLOW_TRACKING_URI=http://127.0.0.1:5000
+MLFLOW_EXPERIMENT_NAME=churn-prediction-xgboost
+MLFLOW_REGISTERED_MODEL_NAME=churn_xgboost_model
+MODEL_DIR=models
+RESULTS_DIR=results
+APP_HOST=0.0.0.0
+APP_PORT=8000
+```
+
+## Future Improvements
+
+- Add automated tests for API endpoints and inference utilities.
+- Register and serve model versions directly from MLflow in the API.
+- Add drift detection and monitoring for production inference.
+- Add CI/CD pipelines for linting, testing, and container publishing.
+- Externalize training data and model artifacts to cloud storage.
+- Add request/response auditing for operational observability.
+
+## Resume-Ready Impact Statements
+
+- Built a production-grade customer churn prediction platform with XGBoost, SHAP, MLflow, and FastAPI.
+- Achieved approximately 0.87 ROC-AUC through Optuna-tuned model selection and leakage-safe preprocessing.
+- Delivered explainable customer risk scoring with SHAP-driven feature attribution and segmentation.
+- Designed a container-ready inference API with validation, structured logging, and deployment health checks.
+- Created an end-to-end MLOps workflow for training, tracking, versioning, and serving churn predictions.
 
 ## Quick Start
 

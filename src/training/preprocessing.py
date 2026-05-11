@@ -1,8 +1,7 @@
 """
 Module: src.training.preprocessing
 Description: Data preprocessing pipeline with ColumnTransformer to prevent leakage.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 from typing import List, Tuple, Dict, Any

@@ -1,8 +1,7 @@
 """
 Module: src.config.settings
 Description: Pydantic configuration using environment variables.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 from pathlib import Path
@@ -63,11 +62,21 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_format: str = "json"  # json or text
     
+    # MLflow settings
+    mlflow_enabled: bool = True
+    mlflow_tracking_uri: str = "http://127.0.0.1:5000"
+    mlflow_experiment_name: str = "churn-prediction-xgboost"
+    mlflow_registered_model_name: str = "churn_xgboost_model"
+    mlflow_model_artifact_path: str = "model"
+    mlflow_registry_stage: str = "Production"
+    mlflow_run_name_prefix: str = "churn-xgboost"
+    
     class Config:
         """Pydantic config for .env file support."""
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = False
+        extra = "ignore"  # Ignore extra fields from .env
 
     def __init__(self, **data):
         """Initialize settings and create required directories."""

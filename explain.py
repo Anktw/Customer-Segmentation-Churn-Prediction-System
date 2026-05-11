@@ -1,8 +1,7 @@
 """
 Script: explain.py
 Description: Run SHAP explainability pipeline for trained churn model.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 
 Usage:
     python explain.py

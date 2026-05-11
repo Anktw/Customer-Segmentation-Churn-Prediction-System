@@ -1,8 +1,7 @@
 """
 Module: src.training.pipeline
 Description: Complete training pipeline orchestration.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 from typing import Dict, Tuple, Any
@@ -13,6 +12,8 @@ import numpy as np
 import json
 from sklearn.model_selection import train_test_split
 import xgboost as xgb
+import mlflow
+import mlflow.xgboost
 
 from src.config.settings import Settings
 from src.utils.logger import get_logger
@@ -33,6 +34,10 @@ from src.training.evaluation import (
     generate_visualizations,
     save_metrics_report,
     find_optimal_threshold,
+)
+from src.tracking.mlflow_utils import (
+    initialize_mlflow,
+    log_training_run,
 )
 
 logger = get_logger(__name__)
@@ -63,6 +68,9 @@ class TrainingPipeline:
         config: Settings = None,
         data_path: Path = None,
         target_column: str = "Churn",
+        mlflow_enabled: bool = False,
+        mlflow_tracking_uri: str = "http://127.0.0.1:5000",
+        mlflow_experiment_name: str = "churn-prediction",
     ):
         """
         Initialize training pipeline.
@@ -71,20 +79,30 @@ class TrainingPipeline:
             config: Settings instance
             data_path: Path to raw data file
             target_column: Name of target variable
+            mlflow_enabled: Enable MLflow experiment tracking
+            mlflow_tracking_uri: MLflow tracking server URI
+            mlflow_experiment_name: Name of MLflow experiment
         """
         self.config = config or Settings()
         self.data_path = data_path or self.config.data_dir / "WA_Fn-UseC_-Telco-Customer-Churn.csv"
         self.target_column = target_column
+        self.mlflow_enabled = mlflow_enabled
+        self.mlflow_tracking_uri = mlflow_tracking_uri
+        self.mlflow_experiment_name = mlflow_experiment_name
         
         logger.info("TrainingPipeline initialized")
         logger.info("Data path: %s", self.data_path)
         logger.info("Target column: %s", self.target_column)
+        logger.info("MLflow enabled: %s", mlflow_enabled)
         
         self.model = None
         self.preprocessor = None
         self.label_encoder = None
         self.metrics = {}
         self.best_params = {}
+        self.feature_names = None
+        self.X_test_scaled = None
+        self.y_test = None
     
     def load_and_clean_data(self) -> pd.DataFrame:
         """Load data and perform basic cleaning."""
@@ -195,6 +213,10 @@ class TrainingPipeline:
         logger.info("Preprocessing complete")
         logger.info("Final feature count: %d", X_train_scaled.shape[1])
         
+        # Store feature names for MLflow logging and explainability
+        self.feature_names = list(self.preprocessor.get_feature_names_out())
+        logger.info("Stored %d transformed feature names", len(self.feature_names))
+        
         return (
             X_train_scaled,
             X_validation_scaled,
@@ -288,6 +310,10 @@ class TrainingPipeline:
         
         self.metrics["test"]["optimal_threshold"] = optimal_threshold
         self.metrics["test"]["optimal_f1"] = optimal_f1
+        
+        # Store for MLflow logging
+        self.X_test_scaled = X_test
+        self.y_test = y_test
     
     def visualize_and_report(
         self,
@@ -356,7 +382,7 @@ class TrainingPipeline:
     
     def run(self) -> Tuple[xgb.XGBClassifier, Dict[str, Any]]:
         """
-        Execute complete training pipeline.
+        Execute complete training pipeline with MLflow tracking.
         
         Returns:
             Tuple of (trained_model, metrics_dict)
@@ -368,53 +394,112 @@ class TrainingPipeline:
         logger.info("\n")
         
         try:
-            # 1. Load and clean
-            df = self.load_and_clean_data()
-            
-            # 2. Separate features and target
-            X = df.drop(columns=[self.target_column])
-            y = df[self.target_column]
-            
-            # 3. Split
-            X_train, y_train, X_validation, y_validation, X_test, y_test = \
-                self.split_data(X, y)
-            
-            # 4. Preprocess
-            X_train_scaled, X_validation_scaled, X_test_scaled, \
-            y_train_encoded, y_validation_encoded, y_test_encoded = \
-                self.preprocess(X_train, y_train, X_validation, y_validation, X_test, y_test)
-            
-            # 5. Compare imbalance strategies
-            self.compare_imbalance_strategies(
-                X_train_scaled,
-                y_train_encoded,
-                X_validation_scaled,
-                y_validation_encoded,
+            # Initialize MLflow experiment
+            from src.tracking.mlflow_utils import initialize_mlflow
+            initialize_mlflow(
+                tracking_uri=self.config.mlflow_tracking_uri,
+                experiment_name=self.config.mlflow_experiment_name,
             )
+            logger.info("MLflow experiment initialized")
             
-            # 6. Optimize and train
-            self.optimize_and_train(
-                X_train_scaled,
-                y_train_encoded,
-                X_validation_scaled,
-                y_validation_encoded,
-            )
-            
-            # 7. Evaluate
-            self.evaluate(X_test_scaled, y_test_encoded)
-            
-            # 8. Visualize
-            self.visualize_and_report(X_test_scaled, y_test_encoded)
-            
-            # 9. Save
-            self.save_artifacts()
-            
-            logger.info("\n")
-            logger.info("╔" + "=" * 78 + "╗")
-            logger.info("║" + " " * 25 + "TRAINING COMPLETE!" + " " * 35 + "║")
-            logger.info("║" + f" ROC-AUC: {self.metrics['test']['roc_auc']:.4f}" + " " * 60 + "║")
-            logger.info("╚" + "=" * 78 + "╝")
-            logger.info("\n")
+            # Start MLflow run
+            with mlflow.start_run():
+                # Set run tags
+                mlflow.set_tag("model_type", "XGBoost")
+                mlflow.set_tag("optimization_framework", "Optuna")
+                mlflow.set_tag("target_metric", "ROC-AUC")
+                mlflow.set_tag("target_roc_auc", 0.87)
+                
+                # 1. Load and clean
+                df = self.load_and_clean_data()
+                mlflow.log_param("dataset_size", len(df))
+                
+                # 2. Separate features and target
+                X = df.drop(columns=[self.target_column])
+                y = df[self.target_column]
+                
+                # 3. Split
+                X_train, y_train, X_validation, y_validation, X_test, y_test = \
+                    self.split_data(X, y)
+                
+                mlflow.log_param("train_size", len(X_train))
+                mlflow.log_param("validation_size", len(X_validation))
+                mlflow.log_param("test_size", len(X_test))
+                
+                # 4. Preprocess
+                X_train_scaled, X_validation_scaled, X_test_scaled, \
+                y_train_encoded, y_validation_encoded, y_test_encoded = \
+                    self.preprocess(X_train, y_train, X_validation, y_validation, X_test, y_test)
+                
+                # Log churn ratio after target encoding
+                mlflow.log_param("churn_ratio_train", float(y_train_encoded.sum() / len(y_train_encoded)))
+                mlflow.log_param("n_features", X_train_scaled.shape[1])
+                
+                # 5. Compare imbalance strategies
+                self.compare_imbalance_strategies(
+                    X_train_scaled,
+                    y_train_encoded,
+                    X_validation_scaled,
+                    y_validation_encoded,
+                )
+                
+                # 6. Optimize and train
+                self.optimize_and_train(
+                    X_train_scaled,
+                    y_train_encoded,
+                    X_validation_scaled,
+                    y_validation_encoded,
+                )
+                
+                # Log hyperparameters after optimization
+                if self.best_params:
+                    mlflow.log_params(self.best_params)
+                    logger.info("Logged best hyperparameters to MLflow")
+                
+                # 7. Evaluate
+                self.evaluate(X_test_scaled, y_test_encoded)
+                
+                # Log test metrics
+                if self.metrics and "test" in self.metrics:
+                    mlflow.log_metrics(self.metrics["test"])
+                    logger.info("Logged test metrics to MLflow")
+                
+                # 8. Visualize
+                self.visualize_and_report(X_test_scaled, y_test_encoded)
+                
+                # Log visualization artifacts
+                if self.config.results_dir.exists():
+                    for artifact_file in self.config.results_dir.glob("*.png"):
+                        mlflow.log_artifact(str(artifact_file), artifact_path="visualizations")
+                    for artifact_file in self.config.results_dir.glob("*.csv"):
+                        mlflow.log_artifact(str(artifact_file), artifact_path="reports")
+                    logger.info("Logged visualization and report artifacts to MLflow")
+                
+                # 9. Save
+                self.save_artifacts()
+                
+                # Log model and artifacts
+                mlflow.xgboost.log_model(
+                    self.model,
+                    artifact_path=self.config.mlflow_model_artifact_path,
+                    registered_model_name=self.config.mlflow_registered_model_name,
+                )
+                logger.info("Logged model to MLflow")
+                
+                # Log model metadata
+                if self.config.model_dir.exists():
+                    metadata_file = self.config.model_dir / "metadata.json"
+                    if metadata_file.exists():
+                        mlflow.log_artifact(str(metadata_file), artifact_path="metadata")
+                        logger.info("Logged metadata to MLflow")
+                
+                logger.info("\n")
+                logger.info("╔" + "=" * 78 + "╗")
+                logger.info("║" + " " * 25 + "TRAINING COMPLETE!" + " " * 35 + "║")
+                logger.info("║" + f" ROC-AUC: {self.metrics['test']['roc_auc']:.4f}" + " " * 60 + "║")
+                logger.info("║" + " MLflow tracking completed" + " " * 50 + "║")
+                logger.info("╚" + "=" * 78 + "╝")
+                logger.info("\n")
             
             return self.model, self.metrics
         

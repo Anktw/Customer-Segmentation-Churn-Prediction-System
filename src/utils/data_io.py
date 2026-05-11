@@ -1,8 +1,7 @@
 """
 Module: src.utils.data_io
 Description: Data loading, saving, and serialization utilities.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 import pickle

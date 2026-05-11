@@ -1,8 +1,7 @@
 """
 Module: src.utils.logger
 Description: Structured logging configuration (JSON or text format).
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 import logging

@@ -1,8 +1,7 @@
 """
 Script: train.py
 Description: Main training script to execute the complete pipeline.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 
 Usage:
     python train.py

@@ -1,8 +1,7 @@
 """
 Module: src.inference.explainer
 Description: Production-grade SHAP explainability pipeline for churn prediction.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 from __future__ import annotations

@@ -1,8 +1,7 @@
 """
 Module: src.training.modeling
 Description: XGBoost model training with Optuna hyperparameter optimization.
-Author: Production ML Team
-Date: 2026-05-11
+Author: Ankit Tiwari
 """
 
 from typing import Dict, Tuple, Optional, Any

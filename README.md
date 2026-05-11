@@ -31,27 +31,6 @@ The business goal is not just prediction accuracy. It is actionable churn intell
 - Integrated MLflow experiment tracking, artifact logging, and model versioning.
 - Containerized the inference service for repeatable deployment.
 
-## Architecture Overview
-
-```mermaid
-graph TD
-    A[Raw Customer Data / API Request] --> B[Pydantic Validation]
-    B --> C[Persisted Preprocessor]
-    C --> D[XGBoost Churn Model]
-    D --> E[Churn Probability]
-    D --> F[Predicted Class]
-    D --> G[Customer Segment]
-    D --> H[Top Risk Drivers]
-    C --> I[SHAP TreeExplainer]
-    I --> H
-    D --> J[MLflow Tracking]
-    C --> J
-    E --> K[FastAPI Response]
-    F --> K
-    G --> K
-    H --> K
-```
-
 ### Pipeline Flow
 1. Data is loaded from the Telco churn dataset.
 2. Features are cleaned and validated.
@@ -255,37 +234,6 @@ Open the MLflow UI and navigate to the experiment named `churn-prediction-xgboos
 import mlflow.xgboost
 model = mlflow.xgboost.load_model("models:/churn_xgboost_model/Production")
 ```
-
-## Environment Configuration
-
-Example environment variables:
-
-```env
-MLFLOW_TRACKING_URI=http://127.0.0.1:5000
-MLFLOW_EXPERIMENT_NAME=churn-prediction-xgboost
-MLFLOW_REGISTERED_MODEL_NAME=churn_xgboost_model
-MODEL_DIR=models
-RESULTS_DIR=results
-APP_HOST=0.0.0.0
-APP_PORT=8000
-```
-
-## Future Improvements
-
-- Add automated tests for API endpoints and inference utilities.
-- Register and serve model versions directly from MLflow in the API.
-- Add drift detection and monitoring for production inference.
-- Add CI/CD pipelines for linting, testing, and container publishing.
-- Externalize training data and model artifacts to cloud storage.
-- Add request/response auditing for operational observability.
-
-## Resume-Ready Impact Statements
-
-- Built a production-grade customer churn prediction platform with XGBoost, SHAP, MLflow, and FastAPI.
-- Achieved approximately 0.87 ROC-AUC through Optuna-tuned model selection and leakage-safe preprocessing.
-- Delivered explainable customer risk scoring with SHAP-driven feature attribution and segmentation.
-- Designed a container-ready inference API with validation, structured logging, and deployment health checks.
-- Created an end-to-end MLOps workflow for training, tracking, versioning, and serving churn predictions.
 
 ## Quick Start
 
